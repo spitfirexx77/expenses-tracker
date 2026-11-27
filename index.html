@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="it">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -7,11 +7,11 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Balance">
+<meta name="apple-mobile-web-app-title" content="Saldo">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<title>Shared balance</title>
+<title>Saldo condiviso</title>
 
 <!-- =====================================================================
      STYLE
@@ -30,7 +30,8 @@
   padding-bottom:env(safe-area-inset-bottom,0px);
 }
 @media (prefers-color-scheme: dark){
-  .row.unsent .meta{color:#E8C460}
+  .row.unsent .meta,.row.note-edit .meta{color:#E8C460}
+  .btn.primary.danger-fill{color:#2A0F08}
   :root{
     /* dark mode colors */
     --bg:#0E1411; --surface:#121A16; --ink:#E5ECE6; --muted:#93A199; --line:#25302A;
@@ -78,9 +79,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--focus);outline-
 .total.neg{color:#FFC2B4}
 .last{margin:0;font-size:14px;color:var(--panel-muted);min-height:1.4em}
 
-.actions{display:grid;grid-template-columns:1fr 1fr 54px;gap:10px;margin-top:26px}
-.panel .btn.tool{padding:0;display:grid;place-items:center;background:transparent;color:var(--panel-ink);box-shadow:inset 0 0 0 1.5px var(--panel-line)}
-.btn.tool svg{width:22px;height:22px}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:26px}
 .sendbar{display:grid;grid-template-columns:1fr;gap:10px;margin-top:10px}
 .sendbar.two{grid-template-columns:1fr 2fr}
 .panel .btn.send{background:transparent;color:var(--panel-muted);box-shadow:inset 0 0 0 1.5px var(--panel-line);min-height:48px;font-size:16px}
@@ -138,14 +137,14 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--focus);outline-
 .amount-in:focus{outline:none;border-bottom-color:var(--panel)}
 .amount-in.expr{font-size:30px}
 
-/* ---------- calculator ---------- */
-.calc{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 10px}
-.calc button{min-height:50px;border-radius:12px;border:0;background:var(--bg);color:var(--ink);
-  font-size:20px;font-weight:600;box-shadow:inset 0 0 0 1px var(--line);font-variant-numeric:tabular-nums}
-.calc button:active{transform:scale(.96)}
-.calc .wide{grid-column:1 / -1;font-size:16px}
-.calc .wide span{color:var(--muted);font-weight:500;margin-left:6px}
-.calc-result{margin:4px 0 12px;min-height:1.35em;color:var(--muted);font-size:15px;font-variant-numeric:tabular-nums}
+/* ---------- amount field with the ÷ 2 button ---------- */
+.amount-row{display:flex;align-items:flex-end;gap:12px;margin-bottom:14px}
+.amount-row .amount-in{flex:1;min-width:0}
+.half{flex:none;min-height:50px;min-width:68px;padding:0 14px;border-radius:12px;border:0;background:var(--bg);color:var(--ink);
+  font-size:19px;font-weight:600;box-shadow:inset 0 0 0 1px var(--line);font-variant-numeric:tabular-nums}
+.half:active{transform:scale(.96)}
+.half:disabled{opacity:.4;transform:none}
+.row.note-edit .meta{color:#9A7414}
 .fld{display:block;margin-bottom:14px}
 .lbl{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
 .txt{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
@@ -155,6 +154,8 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--focus);outline-
 .btn.primary{background:var(--panel);color:var(--panel-ink)}
 .btn.ghost{background:var(--bg);color:var(--ink)}
 .btn.danger{width:100%;background:transparent;color:var(--out);box-shadow:inset 0 0 0 1.5px var(--line);margin-bottom:10px}
+.btn.primary.danger-fill{background:var(--out);color:#fff}
+.linkbtn{display:block;margin:2px auto 8px;background:none;border:0;padding:10px 8px;color:var(--out);font-size:14px;font-weight:500;text-decoration:underline;text-underline-offset:3px}
 .detail-amt{font-weight:700;font-size:40px;letter-spacing:-.02em;margin:0 0 6px;font-variant-numeric:tabular-nums}
 .detail-amt.pos{color:var(--in)} .detail-amt.neg{color:var(--out)}
 .detail-meta{color:var(--muted);font-size:15px;line-height:1.5;margin:0 0 18px}
@@ -173,86 +174,88 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--focus);outline-
 <body>
 
 <!-- =====================================================================
-     SCREEN 1: shown when config.js still has placeholder values
+     SCHERMATA 1: compare se config.js non è compilato correttamente
      ===================================================================== -->
 <div class="gate" id="setupScreen" hidden>
   <div class="gate-card">
-    <h1>Almost there</h1>
-    <p>Open <code>config.js</code>, paste your Firebase settings, and upload it again. The README explains where to find each value.</p>
+    <h1>Quasi pronto</h1>
+    <p id="setupReason">Apri <code>config.js</code>, inserisci le impostazioni di Firebase e caricalo di nuovo.</p>
   </div>
 </div>
 
 <!-- =====================================================================
-     SCREEN 2: sign in
+     SCHERMATA 2: accesso
      ===================================================================== -->
 <div class="gate" id="loginScreen" hidden>
   <form class="gate-card" id="loginForm" novalidate>
-    <h1 id="loginTitle">Shared balance</h1>
-    <p>Sign in with the account you created in Firebase.</p>
+    <h1 id="loginTitle">Saldo condiviso</h1>
+    <p>Accedi con l’account che hai creato in Firebase.</p>
     <label class="fld"><span class="lbl">Email</span>
       <input class="txt" id="loginEmail" type="email" autocomplete="username" inputmode="email" autocapitalize="off" required></label>
     <label class="fld"><span class="lbl">Password</span>
       <input class="txt" id="loginPassword" type="password" autocomplete="current-password" required></label>
-    <button class="btn" type="submit" id="loginBtn">Sign in</button>
+    <button class="btn" type="submit" id="loginBtn">Accedi</button>
     <p class="err" id="loginError" role="alert"></p>
   </form>
 </div>
 
 <!-- =====================================================================
-     SCREEN 3: the app
+     SCHERMATA 3: l’app
      ===================================================================== -->
 <div class="screen" id="mainScreen" hidden>
   <header class="panel">
     <div class="bar">
-      <button type="button" class="title" id="title" aria-label="Settings">Shared balance</button>
-      <span class="status" id="status" data-k="wait" role="status"><i></i><span>Connecting…</span></span>
+      <button type="button" class="title" id="title" aria-label="Impostazioni">Saldo condiviso</button>
+      <span class="status" id="status" data-k="wait" role="status"><i></i><span>Connessione…</span></span>
     </div>
-    <button type="button" class="total" id="total" aria-label="Set the balance">—</button>
+    <button type="button" class="total" id="total" aria-label="Imposta il saldo">—</button>
     <p class="last" id="last"></p>
     <div class="actions">
-      <button type="button" class="btn out" id="btnOut"><span class="sign" aria-hidden="true">−</span>Take out</button>
-      <button type="button" class="btn in" id="btnIn"><span class="sign" aria-hidden="true">+</span>Put in</button>
-      <button type="button" class="btn tool" id="btnCalc" aria-label="Calculator">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
-          <rect x="4.5" y="2.5" width="15" height="19" rx="3"/><path d="M8 7h8"/>
-          <path d="M8.5 12h0M12 12h0M15.5 12h0M8.5 16h0M12 16h0M15.5 16h0" stroke-width="2.6"/>
-        </svg>
-      </button>
+      <button type="button" class="btn out" id="btnOut"><span class="sign" aria-hidden="true">−</span>Togli</button>
+      <button type="button" class="btn in" id="btnIn"><span class="sign" aria-hidden="true">+</span>Aggiungi</button>
     </div>
     <div class="sendbar" id="sendbar">
-      <button type="button" class="btn discard" id="btnDiscard" hidden>Discard</button>
-      <button type="button" class="btn send" id="btnSend" disabled>All changes sent</button>
+      <button type="button" class="btn discard" id="btnDiscard" hidden>Scarta</button>
+      <button type="button" class="btn send" id="btnSend" disabled>Tutto salvato</button>
     </div>
   </header>
   <main class="history">
-    <h2>History</h2>
+    <h2>Movimenti</h2>
     <ul class="list" id="list"></ul>
     <p class="empty" id="empty" hidden></p>
   </main>
 </div>
 
-<!-- bottom sheet used for every popup -->
+<!-- finestra dal basso usata per tutti i popup -->
 <div class="scrim" id="scrim" hidden></div>
 <section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden>
   <div class="grab" aria-hidden="true"></div>
   <h3 id="sheetTitle"></h3>
   <div id="sheetBody"></div>
   <div class="sheet-actions" id="sheetActions">
-    <button type="button" class="btn ghost" id="sheetCancel">Cancel</button>
-    <button type="button" class="btn primary" id="sheetOk">Save</button>
+    <button type="button" class="btn ghost" id="sheetCancel">Annulla</button>
+    <button type="button" class="btn primary" id="sheetOk">Salva</button>
   </div>
 </section>
 <div class="toast" id="toast" role="alert"></div>
 
-<!-- your settings: edit config.js, not this file -->
-<script src="config.js"></script>
+<!-- le tue impostazioni: modifica config.js, non questo file -->
+<script>
+  // Rileva se config.js manca o contiene un errore, così la schermata iniziale può dire cosa non va.
+  window.addEventListener('error', function (e) {
+    if (e.filename && e.filename.indexOf('config.js') !== -1) {
+      window.CONFIG_ERROR = e.message + ' (riga ' + e.lineno + ')';
+    }
+  });
+</script>
+<script src="config.js" onerror="window.CONFIG_NOT_FOUND = true"></script>
 
 <!-- =====================================================================
-     APP LOGIC
-     Changes are kept on this phone until you tap "Send to Firebase".
-     Data in Firebase Realtime Database:
-       /balance            the current amount, in cents (12450 = 124,50)
-       /history/<id>       one entry per change:
+     LOGICA DELL’APP
+     Le modifiche restano su questo telefono finché non tocchi "Salva".
+     Dati nel Realtime Database di Firebase:
+       /balance            il saldo attuale, in centesimi (12450 = 124,50)
+       /history/<id>       un elemento per ogni movimento:
                            { kind: "in" | "out" | "set", delta, value?, note, by, at }
      ===================================================================== -->
 <script type="module">
@@ -266,39 +269,59 @@ import { getDatabase, ref, onValue, update, push, increment, serverTimestamp,
 const $ = s => document.querySelector(s);
 const C = window.APP_CONFIG || {};
 
-/* ---------- 1. Check the config ---------- */
-const configMissing = !C.firebase || /PASTE_/.test(JSON.stringify(C.firebase)) || !C.firebase.databaseURL;
-if (configMissing){
+/* ---------- 1. Controllo di config.js ---------- */
+// Se qualcosa non va, la schermata iniziale spiega esattamente cosa.
+function configProblem(){
+  if (window.CONFIG_NOT_FOUND)
+    return 'L’app non trova config.js. Controlla che sia caricato accanto a index.html, con esattamente quel nome (non config (1).js o config.js.txt).';
+  if (window.CONFIG_ERROR)
+    return 'config.js contiene un errore: ' + window.CONFIG_ERROR + '. Controlla che non manchino virgolette o virgole e usa le virgolette dritte " " (telefoni e Word possono trasformarle in “ ”). Vanno cambiati solo i valori tra virgolette.';
+  if (!window.APP_CONFIG)
+    return 'config.js è stato trovato ma non imposta APP_CONFIG. Il file deve iniziare con window.APP_CONFIG = { e non va incollato sopra il blocco “const firebaseConfig = …” di Firebase.';
+  if (!C.firebase)
+    return 'In config.js manca la sezione firebase: { … }. Scarica una copia nuova dallo zip e compilala di nuovo.';
+  const left = Object.entries(C.firebase).filter(([k, v]) => /PASTE_/.test(String(v))).map(([k]) => k);
+  if (left.length)
+    return 'Queste righe di config.js contengono ancora il testo segnaposto: ' + left.join(', ') + '. Sostituisci tutto il valore tra virgolette con quello di Firebase.';
+  const db = String(C.firebase.databaseURL || '');
+  if (!db)
+    return 'databaseURL in config.js è vuoto. Copialo dall’inizio della pagina Realtime Database → Dati in Firebase (finisce con firebasedatabase.app o firebaseio.com).';
+  if (!/^https:\/\/.+\.(firebasedatabase\.app|firebaseio\.com)\/?$/.test(db))
+    return 'databaseURL non sembra corretto: “' + db + '”. Deve iniziare con https:// e finire con firebasedatabase.app (o firebaseio.com), senza altro dopo.';
+  return '';
+}
+const problem = configProblem();
+if (problem){
+  $('#setupReason').textContent = problem;
   $('#setupScreen').hidden = false;
-  throw new Error('config.js is not filled in yet');
+  throw new Error('config.js: ' + problem);
 }
 
-/* ---------- 2. Formatting helpers ---------- */
-const appName = C.appName || 'Shared balance';
-const lang = C.locale || navigator.language || 'en';
+/* ---------- 2. Formati di numeri e date ---------- */
+// Nome dell’app: quello di config.js, a meno che sia ancora quello inglese predefinito.
+const appName = (C.appName && C.appName !== 'Shared balance') ? C.appName : 'Saldo condiviso';
+const lang = C.locale || 'it-IT';
 let fmt;
 try { fmt = new Intl.NumberFormat(lang, {style:'currency', currency: C.currency || 'EUR'}); }
 catch(e){ fmt = new Intl.NumberFormat(lang, {style:'currency', currency:'EUR'}); }
 const money  = c => fmt.format(c / 100);
 const signed = c => (c > 0 ? '+' : c < 0 ? '−' : '') + fmt.format(Math.abs(c) / 100);
 const rtf = new Intl.RelativeTimeFormat(lang, {numeric:'auto'});
-const decSep = (1.5).toLocaleString(lang).replace(/\d/g, '') || '.';
+const decSep = (1.5).toLocaleString(lang).replace(/\d/g, '') || ',';
 
 function ago(ts){
-  if (!ts) return 'just now';
+  if (!ts) return 'adesso';
   const s = Math.round((ts - Date.now()) / 1000), a = Math.abs(s);
-  if (a < 45) return 'just now';
+  if (a < 45) return 'adesso';
   if (a < 3600) return rtf.format(Math.round(s / 60), 'minute');
   if (a < 86400) return rtf.format(Math.round(s / 3600), 'hour');
   if (a < 86400 * 7) return rtf.format(Math.round(s / 86400), 'day');
   return new Date(ts).toLocaleDateString(lang, {day:'numeric', month:'short'});
 }
 
-// Turns what was typed ("12,50", "12.50", "1.240") into cents.
-function parseAmount(str, allowNeg){
-  const raw = String(str || '');
-  const neg = allowNeg && /^\s*[-−]/.test(raw);
-  const s = raw.replace(/[^\d.,]/g, '');
+// Trasforma quello che è stato scritto ("12,50", "12.50", "1.240") in centesimi.
+function parseAmount(str){
+  const s = String(str || '').replace(/[^\d.,]/g, '');
   if (!s || !/\d/.test(s)) return null;
   const lc = Math.max(s.lastIndexOf(','), s.lastIndexOf('.'));
   let intPart = s, frac = '';
@@ -306,12 +329,10 @@ function parseAmount(str, allowNeg){
   intPart = intPart.replace(/[.,]/g, '');
   if (intPart.length > 9) return null;
   const cents = parseInt(intPart || '0', 10) * 100 + parseInt((frac + '00').slice(0, 2), 10);
-  if (!Number.isFinite(cents)) return null;
-  return neg ? -cents : cents;
+  return Number.isFinite(cents) ? cents : null;
 }
 
-// Calculator: works out "46,80 + 12 − 5" and returns cents (or null if it can't).
-// A trailing operator ("12 +") is ignored so the result shows while typing.
+// Calcola anche somme scritte a mano come "46,80 + 12 − 5" (restituisce centesimi o null).
 function evalExpr(str){
   const s = String(str || '').replace(/−/g, '-').trim();
   if (!s) return null;
@@ -321,15 +342,14 @@ function evalExpr(str){
     if (p === '+') continue;
     if (p === '-'){ sign = -sign; continue; }
     if (!p.trim()) continue;
-    const c = parseAmount(p, false);
+    const c = parseAmount(p);
     if (c === null) return null;
     total += sign * c; sign = 1; sawNumber = true;
   }
   return sawNumber ? total : null;
 }
-const hasOperator = str => /\d\s*[+\-−]/.test(String(str || ''));
 
-// Cents as plain typed text, e.g. 2340 -> "23,40" (no currency sign).
+// Centesimi come testo semplice, per esempio 2340 -> "23,40" (senza simbolo della valuta).
 function plain(c){
   const a = Math.abs(c), cents = a % 100;
   return (c < 0 ? '−' : '') + Math.floor(a / 100) + (cents ? decSep + String(cents).padStart(2, '0') : '');
@@ -346,42 +366,42 @@ const app  = initializeApp(C.firebase);
 const auth = getAuth(app);
 const db   = getDatabase(app);
 
-let serverBalance = null; // cents, as stored in Firebase (null until loaded)
-let balance = null;       // what the screen shows: Firebase + changes not sent yet
-let entries = [];         // history from Firebase, newest first
-let unsent = [];          // changes made on this phone, waiting for "Send"
+let serverBalance = null; // centesimi, come salvati in Firebase (null finché non arrivano)
+let balance = null;       // quello che mostra lo schermo: Firebase + modifiche non inviate
+let entries = [];         // movimenti da Firebase, dal più recente
+let unsent = [];          // modifiche fatte su questo telefono, in attesa di "Salva"
 let connected = false;
 let sending = false;
-let denied = false;       // true if the database rules refuse this account
+let denied = false;       // true se le regole del database rifiutano questo account
 let unsubs = [];
 let deviceName = '';
-let pendingKey = '';      // where unsent changes are kept on this phone
+let pendingKey = '';      // dove vengono tenute su questo telefono le modifiche non inviate
 
 $('#title').textContent = appName;
 $('#loginTitle').textContent = appName;
 document.title = appName;
 
-/* ---------- 4. Sign in / out ---------- */
+/* ---------- 4. Accesso e uscita ---------- */
 $('#loginForm').addEventListener('submit', async e => {
   e.preventDefault();
   const email = $('#loginEmail').value.trim();
   const pw = $('#loginPassword').value;
   const err = $('#loginError'); err.textContent = '';
-  if (!email || !pw){ err.textContent = 'Enter your email and password.'; return; }
-  $('#loginBtn').disabled = true; $('#loginBtn').textContent = 'Signing in…';
+  if (!email || !pw){ err.textContent = 'Inserisci email e password.'; return; }
+  $('#loginBtn').disabled = true; $('#loginBtn').textContent = 'Accesso in corso…';
   try {
     await signInWithEmailAndPassword(auth, email, pw);
   } catch(ex){
     const code = ex && ex.code || '';
     err.textContent =
       code.includes('invalid-credential') || code.includes('wrong-password') || code.includes('user-not-found')
-        ? 'Email or password is wrong.'
-      : code.includes('too-many-requests') ? 'Too many attempts. Wait a few minutes and try again.'
-      : code.includes('network') ? 'No connection. Check your internet and try again.'
-      : code.includes('operation-not-allowed') ? 'Email sign-in is turned off in Firebase. See the README, step 3.'
-      : 'Sign-in failed (' + code + ').';
+        ? 'Email o password sbagliate.'
+      : code.includes('too-many-requests') ? 'Troppi tentativi. Aspetta qualche minuto e riprova.'
+      : code.includes('network') ? 'Nessuna connessione. Controlla internet e riprova.'
+      : code.includes('operation-not-allowed') ? 'L’accesso con email è disattivato in Firebase. Vedi il README, passo 3.'
+      : 'Accesso non riuscito (' + code + ').';
   } finally {
-    $('#loginBtn').disabled = false; $('#loginBtn').textContent = 'Sign in';
+    $('#loginBtn').disabled = false; $('#loginBtn').textContent = 'Accedi';
   }
 });
 
@@ -391,8 +411,8 @@ onAuthStateChanged(auth, user => {
     $('#mainScreen').hidden = true; $('#loginScreen').hidden = false;
     return;
   }
-  // Name shown in the history for changes made on this phone.
-  deviceName = localStorage.getItem('deviceName') || (user.email || 'Phone').split('@')[0];
+  // Nome mostrato nei movimenti per le modifiche fatte da questo telefono.
+  deviceName = localStorage.getItem('deviceName') || (user.email || 'Telefono').split('@')[0];
   pendingKey = 'unsent:' + user.uid;
   try { unsent = JSON.parse(localStorage.getItem(pendingKey) || '[]'); } catch(e){ unsent = []; }
   $('#loginScreen').hidden = true; $('#mainScreen').hidden = false;
@@ -401,7 +421,7 @@ onAuthStateChanged(auth, user => {
   render();
 });
 
-/* ---------- 5. Live sync (reading) ---------- */
+/* ---------- 5. Sincronizzazione in arrivo ---------- */
 function startSync(){
   unsubs.push(onValue(ref(db, '.info/connected'), s => { connected = s.val() === true; render(); }));
 
@@ -422,14 +442,15 @@ function startSync(){
 
 function readError(e){ denied = true; render(); }
 
-/* ---------- 6. Changes on this phone (not sent yet) ---------- */
-// Put in, Take out, Set, Calculator and Undo only change this phone.
-// Nothing reaches Firebase until you tap "Send to Firebase".
+/* ---------- 6. Modifiche su questo telefono (non ancora inviate) ---------- */
+// Aggiungi, Togli, Imposta, Storna e le modifiche alle note cambiano solo questo telefono.
+// Niente arriva a Firebase finché non tocchi "Salva".
+// Tipi: "in", "out", "set", "undo" (storno di un movimento), "note" (nuova nota di un movimento già inviato).
 
 function saveUnsent(){ try { localStorage.setItem(pendingKey, JSON.stringify(unsent)); } catch(e){} }
 
 function queue(change){
-  change.id = push(ref(db, 'history')).key;   // id made on the phone, no network needed
+  change.id = push(ref(db, 'history')).key;   // id creato sul telefono, non serve la rete
   change.by = deviceName;
   change.made = Date.now();
   unsent.push(change); saveUnsent(); render();
@@ -439,66 +460,89 @@ function addChange(kind, cents, note){ queue({ kind, delta: kind === 'in' ? cent
 function setTo(target, note){ queue({ kind:'set', value: target, note }); }
 function undoChange(e){
   if (unsent.some(u => u.kind === 'undo' && u.targetId === e.id)) return;
-  queue({ kind:'undo', targetId: e.id, delta: -(Number(e.delta) || 0), note: 'Undo: ' + label(e) });
+  unsent = unsent.filter(u => !(u.kind === 'note' && u.targetId === e.id)); // la nota non serve più
+  queue({ kind:'undo', targetId: e.id, delta: -(Number(e.delta) || 0), note: 'Storno: ' + label(e) });
 }
 function removeUnsent(id){ unsent = unsent.filter(u => u.id !== id); saveUnsent(); render(); }
 
-// The number on screen = Firebase balance with the unsent changes applied on top.
+// Nuova nota per un movimento già inviato: resta in attesa come le altre modifiche.
+function editSentNote(e, note){
+  const existing = unsent.find(u => u.kind === 'note' && u.targetId === e.id);
+  if (note === (e.note || '')){                    // tornata come prima: niente da inviare
+    if (existing) removeUnsent(existing.id);
+    return;
+  }
+  if (existing){ existing.note = note; saveUnsent(); render(); }
+  else queue({ kind:'note', targetId: e.id, delta: 0, note });
+}
+// Nota di un movimento non ancora inviato: si cambia direttamente.
+function editUnsentNote(u, note){ u.note = note; saveUnsent(); render(); }
+
+function pendingNote(id){
+  const n = unsent.find(u => u.kind === 'note' && u.targetId === id);
+  return n ? n.note : null;
+}
+
+// Il numero sullo schermo = saldo di Firebase con sopra le modifiche non inviate.
 function project(){
   if (serverBalance === null) return null;
   let b = serverBalance;
-  for (const u of unsent) b = u.kind === 'set' ? u.value : b + (Number(u.delta) || 0);
+  for (const u of unsent){
+    if (u.kind === 'set') b = u.value;
+    else if (u.kind !== 'note') b += Number(u.delta) || 0;
+  }
   return b;
 }
 
-/* ---------- 7. Send to Firebase ---------- */
+/* ---------- 7. Invio a Firebase ---------- */
 async function sendUnsent(){
   if (sending || !unsent.length) return;
-  if (!connected){ toast('You’re offline. Send again when you’re back online. Your changes are kept on this phone.'); return; }
+  if (!connected){ toast('Sei offline. Tocca Salva quando torni online: le modifiche restano su questo telefono.'); return; }
   sending = true; render();
   try {
-    let i = 0;
-    while (i < unsent.length){
-      const first = unsent[i];
+    while (unsent.length){
+      const first = unsent[0];
       if (first.kind === 'set'){
-        // Set to an exact amount: done as a transaction so the difference is recorded correctly.
+        // Saldo esatto: fatto con una transazione, così la differenza viene registrata correttamente.
         let prev = 0;
         const res = await runTransaction(ref(db, 'balance'), cur => { prev = typeof cur === 'number' ? cur : 0; return first.value; });
         if (res.committed && first.value !== prev){
           await update(ref(db), { ['history/' + first.id]: {
             kind:'set', value: first.value, delta: first.value - prev, note: first.note || '', by: first.by, at: serverTimestamp() } });
         }
-        removeUnsent(first.id);
+        unsent = unsent.filter(u => u.id !== first.id); saveUnsent();
         continue;
       }
-      // A run of adds, subtractions and undos goes in one atomic update.
+      // Una serie di aggiunte, prelievi, storni e note va in un unico aggiornamento.
       const group = [];
-      while (i < unsent.length && unsent[i].kind !== 'set') group.push(unsent[i++]);
+      for (const u of unsent){ if (u.kind === 'set') break; group.push(u); }
+      const undone = new Set(group.filter(u => u.kind === 'undo').map(u => u.targetId));
       const updates = {};
       let sum = 0;
       for (const u of group){
-        if (u.kind === 'undo'){
-          const still = await get(ref(db, 'history/' + u.targetId));   // skip if already undone elsewhere
+        if (u.kind === 'undo' || u.kind === 'note'){
+          if (u.kind === 'note' && undone.has(u.targetId)) continue;
+          const still = await get(ref(db, 'history/' + u.targetId));   // salta se eliminato dall’altro telefono
           if (!still.exists()) continue;
-          updates['history/' + u.targetId] = null;
+          if (u.kind === 'undo'){ updates['history/' + u.targetId] = null; sum += Number(u.delta) || 0; }
+          else updates['history/' + u.targetId + '/note'] = u.note || '';
         } else {
           updates['history/' + u.id] = { kind: u.kind, delta: u.delta, note: u.note || '', by: u.by, at: serverTimestamp() };
+          sum += Number(u.delta) || 0;
         }
-        sum += Number(u.delta) || 0;
       }
-      // increment() is done by the server, so changes from two phones never overwrite each other.
+      // increment() lo fa il server: le modifiche di due telefoni non si sovrascrivono mai.
       if (sum) updates['balance'] = increment(sum);
       if (Object.keys(updates).length) await update(ref(db), updates);
       const sentIds = new Set(group.map(g => g.id));
       unsent = unsent.filter(u => !sentIds.has(u.id)); saveUnsent();
-      i = 0;
     }
-    toast('Sent to Firebase.');
+    toast('Salvato.');
     if (navigator.vibrate) navigator.vibrate([10, 40, 10]);
   } catch(e){
     const code = String(e && (e.code || e.message) || '');
-    if (/permission/i.test(code)) toast('This account isn’t allowed to change the balance. Check the database rules (README, step 4).');
-    else toast('Sending failed. Your changes are still on this phone. Try again.');
+    if (/permission/i.test(code)) toast('Questo account non può modificare il saldo. Controlla le regole del database (README, passo 4).');
+    else toast('Salvataggio non riuscito. Le modifiche sono ancora su questo telefono. Riprova.');
   } finally {
     sending = false; render();
   }
@@ -508,44 +552,48 @@ let discardArmed = false, discardTimer = null;
 function discardUnsent(){
   const b = $('#btnDiscard');
   if (!discardArmed){
-    discardArmed = true; b.textContent = 'Tap again';
+    discardArmed = true; b.textContent = 'Tocca di nuovo';
     clearTimeout(discardTimer);
-    discardTimer = setTimeout(() => { discardArmed = false; b.textContent = 'Discard'; }, 3000);
+    discardTimer = setTimeout(() => { discardArmed = false; b.textContent = 'Scarta'; }, 3000);
     return;
   }
-  discardArmed = false; clearTimeout(discardTimer); b.textContent = 'Discard';
+  discardArmed = false; clearTimeout(discardTimer); b.textContent = 'Scarta';
   unsent = []; saveUnsent(); render();
-  toast('Unsent changes discarded.');
+  toast('Modifiche non salvate scartate.');
 }
 
-/* ---------- 8. Drawing the screen ---------- */
+/* ---------- 8. Disegno dello schermo ---------- */
 function setStatus(){
   const el = $('#status'); let k, t;
-  if (denied){ k = 'off'; t = 'No access'; }
-  else if (serverBalance === null && !connected){ k = 'wait'; t = 'Connecting…'; }
+  if (denied){ k = 'off'; t = 'Nessun accesso'; }
+  else if (serverBalance === null && !connected){ k = 'wait'; t = 'Connessione…'; }
   else if (!connected){ k = 'off'; t = 'Offline'; }
-  else if (sending){ k = 'busy'; t = 'Sending…'; }
-  else if (unsent.length){ k = 'busy'; t = 'Not sent'; }
-  else { k = 'ok'; t = 'Synced'; }
+  else if (sending){ k = 'busy'; t = 'Salvataggio…'; }
+  else if (unsent.length){ k = 'busy'; t = 'Non salvato'; }
+  else { k = 'ok'; t = 'Sincronizzato'; }
   el.dataset.k = k; el.querySelector('span').textContent = t;
 }
 
+// Testo principale di un movimento: la nota, oppure una descrizione predefinita.
 function label(e){
-  if (e.note) return e.note;
-  return e.kind === 'set' ? 'Balance set' : e.kind === 'in' ? 'Put in' : 'Took out';
+  const n = e.kind !== 'undo' && pendingNote(e.id) !== null ? pendingNote(e.id) : e.note;
+  if (n) return n;
+  return e.kind === 'set' ? 'Saldo impostato' : e.kind === 'in' ? 'Entrata' : 'Uscita';
 }
 
 function historyRow(e, isUnsent, undoing){
+  const noteWaiting = !isUnsent && pendingNote(e.id) !== null;
   const li = document.createElement('li');
   const b = document.createElement('button'); b.type = 'button';
-  b.className = 'row' + (isUnsent ? ' unsent' : '') + (undoing ? ' undoing' : '');
+  b.className = 'row' + (isUnsent ? ' unsent' : '') + (undoing ? ' undoing' : '') + (noteWaiting ? ' note-edit' : '');
   const what = document.createElement('span'); what.className = 'what'; what.textContent = label(e);
   const amt = document.createElement('span');
   amt.className = 'amt ' + (e.kind === 'set' ? 'set' : ((e.delta || 0) >= 0 ? 'pos' : 'neg'));
   amt.textContent = e.kind === 'set' ? '= ' + money(e.value || 0) : signed(e.delta || 0);
   const meta = document.createElement('span'); meta.className = 'meta';
-  meta.textContent = isUnsent ? 'Not sent yet, tap to remove'
-                   : (e.by || 'Someone') + ', ' + ago(e.at) + (undoing ? ', undo not sent yet' : '');
+  meta.textContent = isUnsent ? 'Non salvato, tocca per modificare'
+                   : (e.by || 'Qualcuno') + ', ' + ago(e.at)
+                     + (undoing ? ', storno non salvato' : noteWaiting ? ', nota non salvata' : '');
   b.append(what, amt, meta);
   b.addEventListener('click', () => isUnsent ? openUnsent(e) : openEntry(e));
   li.append(b);
@@ -562,37 +610,38 @@ function render(){
 
   const last = $('#last');
   const n = unsent.length;
-  if (n) last.textContent = n + (n === 1 ? ' change' : ' changes') + ' not sent yet';
-  else if (entries[0]) last.textContent = 'Last change: ' + (entries[0].by || 'Someone') + ', ' + ago(entries[0].at);
-  else last.textContent = balance === null ? '' : 'Tap the amount to set a starting balance';
+  if (n) last.textContent = n === 1 ? '1 modifica non salvata' : n + ' modifiche non salvate';
+  else if (entries[0]) last.textContent = 'Ultima modifica: ' + (entries[0].by || 'qualcuno') + ', ' + ago(entries[0].at);
+  else last.textContent = balance === null ? '' : 'Tocca l’importo per impostare il saldo iniziale';
 
-  // Send / Discard
+  // Invia / Scarta
   const send = $('#btnSend'), discard = $('#btnDiscard');
   send.disabled = !n || sending;
   send.classList.toggle('ready', !!n);
-  send.textContent = sending ? 'Sending…' : n ? 'Send to Firebase (' + n + ')' : 'All changes sent';
+  send.textContent = sending ? 'Salvataggio…' : n ? 'Salva' : 'Tutto salvato';
   discard.hidden = !n || sending;
   $('#sendbar').classList.toggle('two', !discard.hidden);
 
-  // History: unsent changes first (newest on top), then Firebase history
+  // Movimenti: prima quelli non inviati (dal più recente), poi quelli di Firebase.
+  // Le modifiche alle note non hanno una riga propria: si vedono sul movimento stesso.
   const list = $('#list'); list.textContent = '';
   const undoTargets = new Set(unsent.filter(u => u.kind === 'undo').map(u => u.targetId));
-  for (const u of unsent.slice().reverse()) list.append(historyRow(u, true, false));
+  for (const u of unsent.slice().reverse()) if (u.kind !== 'note') list.append(historyRow(u, true, false));
   for (const e of entries) list.append(historyRow(e, false, undoTargets.has(e.id)));
 
   const empty = $('#empty');
   if (denied){
     empty.hidden = false;
-    empty.textContent = 'This account can’t read the balance. Check that its email is listed in the database rules (README, step 4).';
+    empty.textContent = 'Questo account non può leggere il saldo. Controlla che la sua email sia nelle regole del database (README, passo 4).';
   } else if (balance !== null && !entries.length && !n){
     empty.hidden = false;
-    empty.textContent = 'No changes yet. Make a change, then tap Send to Firebase to share it with the other phone.';
+    empty.textContent = 'Nessun movimento. Fai una modifica, poi tocca Salva per condividerla con l’altro telefono.';
   } else empty.hidden = true;
   setStatus();
 }
-setInterval(render, 30000); // keeps "5 minutes ago" up to date
+setInterval(render, 30000); // aggiorna "5 minuti fa"
 
-/* ---------- 9. Bottom sheet ---------- */
+/* ---------- 9. Finestra dal basso ---------- */
 const sheet = $('#sheet'), scrim = $('#scrim');
 let onOk = null, lastFocus = null, sheetGen = 0;
 
@@ -602,6 +651,8 @@ function showSheet(heading, okLabel, opts = {}){
   $('#sheetTitle').textContent = heading;
   $('#sheetOk').textContent = okLabel;
   $('#sheetOk').disabled = !!opts.disabled;
+  $('#sheetCancel').textContent = opts.cancelLabel || 'Annulla';
+  $('#sheetOk').classList.toggle('danger-fill', !!opts.danger);
   $('#sheetCancel').hidden = !!opts.single;
   $('#sheetActions').classList.toggle('single', !!opts.single);
   sheet.hidden = false; scrim.hidden = false;
@@ -621,7 +672,7 @@ scrim.addEventListener('click', closeSheet);
 $('#sheetOk').addEventListener('click', () => { if (onOk) onOk(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !sheet.hidden) closeSheet(); });
 if (window.visualViewport){
-  // keeps the sheet above the on-screen keyboard
+  // tiene la finestra sopra la tastiera
   const vv = window.visualViewport;
   const fit = () => sheet.style.setProperty('--kb', Math.max(0, window.innerHeight - vv.height - vv.offsetTop) + 'px');
   vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit);
@@ -632,33 +683,57 @@ function field(labelText, input, hidden){
   const s = document.createElement('span'); s.className = hidden ? 'sr' : 'lbl'; s.textContent = labelText;
   f.append(s, input); return f;
 }
+function noteInput(value, placeholder){
+  const note = document.createElement('input');
+  note.className = 'txt'; note.maxLength = 80; note.autocomplete = 'off';
+  note.value = value || ''; note.placeholder = placeholder || '';
+  return note;
+}
 
-/* Put in / Take out / Set */
+/* Aggiungi / Togli / Imposta */
 function openAmount(kind){
   if (balance === null) return;
-  const cfg = { in:{h:'Put in', v:'Put in'}, out:{h:'Take out', v:'Take out'}, set:{h:'Set the balance', v:'Set to'} }[kind];
+  const cfg = { in:{h:'Aggiungi', v:'Aggiungi'}, out:{h:'Togli', v:'Togli'}, set:{h:'Imposta il saldo', v:'Imposta a'} }[kind];
   const body = $('#sheetBody'); body.textContent = '';
   if (kind === 'set'){
     const p = document.createElement('p'); p.className = 'hint';
-    p.textContent = 'Use this to correct the number. The difference is saved in the history.';
+    p.textContent = 'Usalo per correggere il numero. La differenza viene salvata nei movimenti.';
     body.append(p);
   }
   const amt = document.createElement('input');
   amt.className = 'amount-in'; amt.inputMode = 'decimal'; amt.autocomplete = 'off';
-  amt.placeholder = kind === 'set' ? money(balance) : '0' + decSep + '00';
-  const note = document.createElement('input');
-  note.className = 'txt'; note.maxLength = 80; note.autocomplete = 'off';
-  note.placeholder = kind === 'out' ? 'Groceries, rent, dinner…' : kind === 'in' ? 'Salary, refund, savings…' : 'Why it changed';
-  body.append(field('Amount', amt, true), field('Note (optional)', note));
+  amt.placeholder = kind === 'set' ? plain(balance) : '0' + decSep + '00';
+  amt.setAttribute('aria-label', 'Importo');
+  const note = noteInput('', kind === 'out' ? 'Spesa, affitto, cena…' : kind === 'in' ? 'Stipendio, rimborso, risparmi…' : 'Motivo della modifica');
+
+  const row = document.createElement('div'); row.className = 'amount-row';
+  row.append(amt);
+  let half = null;
+  if (kind !== 'set'){
+    // ÷ 2: divide per due l’importo scritto (utile per dividere una spesa)
+    half = document.createElement('button'); half.type = 'button'; half.className = 'half';
+    half.textContent = '÷ 2'; half.setAttribute('aria-label', 'Dividi per 2'); half.disabled = true;
+    half.addEventListener('mousedown', e => e.preventDefault()); // la tastiera resta aperta
+    half.addEventListener('click', () => {
+      const c = evalExpr(amt.value);
+      if (c === null) return;
+      amt.value = plain(Math.round(c / 2));
+      upd();
+      amt.focus({preventScroll:true});
+      const end = amt.value.length; try { amt.setSelectionRange(end, end); } catch(e){}
+    });
+    row.append(half);
+  }
+  body.append(row, field('Nota (facoltativa)', note));
 
   const okBtn = $('#sheetOk');
-  const upd = () => {
+  function upd(){
     const c = evalExpr(amt.value);
     const valid = c !== null && (kind === 'set' || c > 0);
     okBtn.disabled = !valid;
-    okBtn.textContent = valid ? cfg.v + ' ' + money(kind === 'set' ? c : Math.abs(c)) : cfg.v;
-    amt.classList.toggle('expr', hasOperator(amt.value));
-  };
+    okBtn.textContent = valid ? cfg.v + ' ' + money(c) : cfg.v;
+    if (half) half.disabled = c === null || c === 0;
+  }
   amt.addEventListener('input', upd);
   const enter = e => { if (e.key === 'Enter' && !okBtn.disabled){ e.preventDefault(); onOk(); } };
   amt.addEventListener('keydown', enter); note.addEventListener('keydown', enter);
@@ -673,140 +748,138 @@ function openAmount(kind){
   showSheet(cfg.h, cfg.v, {disabled:true, focus:amt});
 }
 
-/* Tap a history entry */
+/* Tocca un movimento già inviato: modifica la nota o stornalo */
 function openEntry(e){
   const body = $('#sheetBody'); body.textContent = '';
+  const undoing = unsent.some(u => u.kind === 'undo' && u.targetId === e.id);
   const big = document.createElement('p');
-  big.className = 'detail-amt ' + (e.kind === 'set' ? '' : (e.delta >= 0 ? 'pos' : 'neg'));
+  big.className = 'detail-amt ' + (e.kind === 'set' ? '' : ((e.delta || 0) >= 0 ? 'pos' : 'neg'));
   big.textContent = e.kind === 'set' ? money(e.value || 0) : signed(e.delta || 0);
   const meta = document.createElement('p'); meta.className = 'detail-meta';
-  const when = e.at ? new Date(e.at).toLocaleString(lang, {weekday:'short', day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'}) : 'just now';
-  meta.textContent = (e.by || 'Someone') + ', ' + when;
-  if (e.kind === 'set'){ meta.append(document.createElement('br'), 'Changed the balance by ' + signed(e.delta || 0)); }
+  const when = e.at ? new Date(e.at).toLocaleString(lang, {weekday:'short', day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'}) : 'adesso';
+  meta.textContent = (e.by || 'Qualcuno') + ', ' + when;
+  if (e.kind === 'set'){ meta.append(document.createElement('br'), 'Saldo cambiato di ' + signed(e.delta || 0)); }
   body.append(big, meta);
 
+  if (undoing){
+    const p = document.createElement('p'); p.className = 'hint';
+    p.textContent = 'Lo storno di questo movimento non è ancora stato salvato. Per annullarlo, tocca la riga “Storno” in cima ai movimenti.';
+    body.append(p);
+    onOk = closeSheet;
+    showSheet(label(e), 'Fatto', {single:true});
+    return;
+  }
+
+  const current = pendingNote(e.id) !== null ? pendingNote(e.id) : (e.note || '');
+  const note = noteInput(current, 'Aggiungi una nota');
+  body.append(field('Nota', note));
+
   const undo = document.createElement('button'); undo.type = 'button'; undo.className = 'btn danger';
-  undo.textContent = 'Undo this change';
+  undo.textContent = 'Storna questo movimento';
   let armed = false;
   undo.addEventListener('click', () => {
-    if (!armed){ armed = true; undo.textContent = 'Tap again to undo ' + signed(e.delta || 0); return; }
+    if (!armed){ armed = true; undo.textContent = 'Tocca di nuovo per stornare ' + signed(-(e.delta || 0)); return; }
     closeSheet(); undoChange(e);
   });
   body.append(undo);
-  onOk = closeSheet;
-  showSheet(label(e), 'Done', {single:true});
+
+  const okBtn = $('#sheetOk');
+  note.addEventListener('input', () => { okBtn.disabled = note.value.trim() === current; });
+  note.addEventListener('keydown', ev => { if (ev.key === 'Enter' && !okBtn.disabled){ ev.preventDefault(); onOk(); } });
+  onOk = () => {
+    const v = note.value.trim().slice(0, 80);
+    closeSheet();
+    if (v !== current){ editSentNote(e, v); toast('Nota modificata. Tocca Salva per condividerla.'); }
+  };
+  showSheet(label(e), 'Salva nota', {disabled:true, cancelLabel:'Chiudi'});
 }
 
-/* Tap a change that hasn't been sent yet */
+/* Tocca una modifica non ancora inviata: cambia la nota o eliminala */
 function openUnsent(u){
   const body = $('#sheetBody'); body.textContent = '';
   const big = document.createElement('p');
   big.className = 'detail-amt ' + (u.kind === 'set' ? '' : ((u.delta || 0) >= 0 ? 'pos' : 'neg'));
   big.textContent = u.kind === 'set' ? money(u.value || 0) : signed(u.delta || 0);
   const meta = document.createElement('p'); meta.className = 'detail-meta';
-  meta.textContent = 'Made on this phone and not sent to Firebase yet.';
+  meta.textContent = 'Fatta su questo telefono, non ancora salvata.';
+  body.append(big, meta);
+
   const rm = document.createElement('button'); rm.type = 'button'; rm.className = 'btn danger';
-  rm.textContent = 'Remove this change';
+  rm.textContent = u.kind === 'undo' ? 'Non stornare' : 'Elimina questa modifica';
   rm.addEventListener('click', () => { closeSheet(); removeUnsent(u.id); });
-  body.append(big, meta, rm);
-  onOk = closeSheet;
-  showSheet(label(u), 'Done', {single:true});
-}
 
-/* Calculator: opens from the calculator button */
-function openCalculator(){
-  if (balance === null) return;
-  const body = $('#sheetBody'); body.textContent = '';
-  const display = document.createElement('input');
-  display.className = 'amount-in'; display.inputMode = 'decimal'; display.autocomplete = 'off';
-  display.placeholder = '0';
-  const result = document.createElement('p'); result.className = 'calc-result'; result.setAttribute('aria-live', 'polite');
-  const pad = document.createElement('div'); pad.className = 'calc';
+  if (u.kind === 'undo'){
+    body.append(rm);
+    onOk = closeSheet;
+    showSheet(label(u), 'Fatto', {single:true});
+    return;
+  }
+  const current = u.note || '';
+  const note = noteInput(current, 'Aggiungi una nota');
+  body.append(field('Nota', note), rm);
   const okBtn = $('#sheetOk');
-
-  const upd = () => {
-    const c = evalExpr(display.value);
-    display.classList.toggle('expr', hasOperator(display.value));
-    if (c === null) result.textContent = '';
-    else if (c === balance) result.textContent = '= ' + money(c) + ', the same as the current balance';
-    else result.textContent = '= ' + money(c);
-    okBtn.disabled = c === null || c === balance;
-  };
-  const key = (text, aria, action, cls) => {
-    const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.setAttribute('aria-label', aria);
-    if (cls) b.className = cls;
-    b.addEventListener('mousedown', e => e.preventDefault()); // keeps the keyboard open
-    b.addEventListener('click', () => {
-      action(); upd();
-      display.focus({preventScroll:true});
-      const end = display.value.length; try { display.setSelectionRange(end, end); } catch(e){}
-    });
-    pad.append(b);
-    return b;
-  };
-  const endsWithOperator = v => /[+\-−]\s*$/.test(v);
-  const addOp = op => {
-    const v = display.value.replace(/\s*[+\-−]\s*$/, '');   // replace an operator already at the end
-    display.value = v.trim() ? v.trimEnd() + ' ' + op + ' ' : (op === '−' ? '−' : '');
-  };
-
-  key('+', 'Add', () => addOp('+'));
-  key('−', 'Subtract', () => addOp('−'));
-  key('÷ 2', 'Divide by 2', () => {
-    const c = evalExpr(display.value);
-    if (c !== null) display.value = plain(Math.round(c / 2));
-  });
-  key('C', 'Clear', () => { display.value = ''; });
-  // Copies the current balance into the calculator: added after an operator,
-  // otherwise it replaces what's there (like starting a new sum).
-  const balBtn = key('Use current balance', 'Insert the current balance', () => {
-    const v = display.value;
-    display.value = (v.trim() && endsWithOperator(v)) ? v + plain(balance) : plain(balance);
-  }, 'wide');
-  const amtSpan = document.createElement('span'); amtSpan.textContent = money(balance); balBtn.append(amtSpan);
-
-  display.addEventListener('input', upd);
-  display.addEventListener('keydown', e => { if (e.key === 'Enter' && !okBtn.disabled){ e.preventDefault(); onOk(); } });
-  body.append(field('Calculation', display, true), result, pad);
-
-  // Copies the result into the balance on this phone. Tap "Send to Firebase" to share it.
-  onOk = () => {
-    const c = evalExpr(display.value);
-    if (c === null || c === balance) return;
-    closeSheet();
-    setTo(c, 'Set with calculator');
-  };
-  showSheet('Calculator', 'Copy to balance', {disabled:true, focus:display});
+  note.addEventListener('input', () => { okBtn.disabled = note.value.trim() === current; });
+  note.addEventListener('keydown', ev => { if (ev.key === 'Enter' && !okBtn.disabled){ ev.preventDefault(); onOk(); } });
+  onOk = () => { const v = note.value.trim().slice(0, 80); closeSheet(); if (v !== current) editUnsentNote(u, v); };
+  showSheet(label(u), 'Salva nota', {disabled:true, cancelLabel:'Chiudi'});
 }
 
-/* Settings: this phone's name, sign out */
+/* Impostazioni: nome del telefono, esci */
 function openSettings(){
   const body = $('#sheetBody'); body.textContent = '';
   const p = document.createElement('p'); p.className = 'hint';
-  p.textContent = 'Signed in as ' + ((auth.currentUser && auth.currentUser.email) || '') + '.';
+  p.textContent = 'Accesso come ' + ((auth.currentUser && auth.currentUser.email) || '') + '.';
   const name = document.createElement('input'); name.className = 'txt'; name.maxLength = 30; name.value = deviceName;
-  const out = document.createElement('button'); out.type = 'button'; out.className = 'btn danger'; out.textContent = 'Sign out';
+  const out = document.createElement('button'); out.type = 'button'; out.className = 'btn danger'; out.textContent = 'Esci';
   out.addEventListener('click', () => { closeSheet(); signOut(auth); });
-  body.append(p, field('This phone’s name in the history', name), out);
+  const reset = document.createElement('button'); reset.type = 'button'; reset.className = 'linkbtn';
+  reset.textContent = 'Azzera tutti i dati…';
+  reset.addEventListener('click', () => { closeSheet(); openReset(); });
+  body.append(p, field('Nome di questo telefono nei movimenti', name), out, reset);
   const okBtn = $('#sheetOk');
   name.addEventListener('input', () => { okBtn.disabled = !name.value.trim(); });
   onOk = () => {
     const v = name.value.trim().slice(0, 30); if (!v) return;
     deviceName = v; localStorage.setItem('deviceName', v);
-    closeSheet(); toast('Saved. New changes from this phone show “' + v + '”.');
+    closeSheet(); toast('Salvato. Le nuove modifiche da questo telefono mostreranno “' + v + '”.');
   };
-  showSheet('Settings', 'Save', {focus:null});
+  showSheet('Impostazioni', 'Salva', {focus:null});
+}
+
+/* Azzera tutto: cancella saldo e movimenti da Firebase per ripartire da zero */
+function openReset(){
+  const body = $('#sheetBody'); body.textContent = '';
+  const p = document.createElement('p'); p.className = 'hint';
+  p.textContent = 'Cancella da Firebase il saldo e tutti i movimenti, per entrambi i telefoni, e scarta le modifiche non salvate su questo telefono. Il saldo riparte da 0. Non si può annullare.';
+  body.append(p);
+  onOk = async () => {
+    if (!connected){ closeSheet(); toast('Sei offline. Per azzerare serve la connessione.'); return; }
+    const okBtn = $('#sheetOk'); okBtn.disabled = true; okBtn.textContent = 'Azzeramento…';
+    try {
+      // Elimina i due rami del database: "balance" e "history".
+      await update(ref(db), { balance: null, history: null });
+      unsent = []; saveUnsent();
+      closeSheet(); render();
+      toast('Tutto azzerato. Puoi ripartire da zero.');
+    } catch(e){
+      closeSheet();
+      const code = String(e && (e.code || e.message) || '');
+      toast(/permission/i.test(code)
+        ? 'Questo account non può modificare il database. Controlla le regole (README, passo 4).'
+        : 'Azzeramento non riuscito. Riprova.');
+    }
+  };
+  showSheet('Azzerare tutto?', 'Azzera tutto', {danger:true});
 }
 
 $('#btnIn').addEventListener('click', () => openAmount('in'));
 $('#btnOut').addEventListener('click', () => openAmount('out'));
 $('#total').addEventListener('click', () => openAmount('set'));
-$('#btnCalc').addEventListener('click', openCalculator);
+$('#title').addEventListener('click', openSettings);
 $('#btnSend').addEventListener('click', sendUnsent);
 $('#btnDiscard').addEventListener('click', discardUnsent);
-$('#title').addEventListener('click', openSettings);
 
-/* ---------- 10. Install as an app (service worker) ---------- */
+/* ---------- 10. Installazione come app (service worker) ---------- */
 if ('serviceWorker' in navigator){
   navigator.serviceWorker.register('./sw.js', {updateViaCache:'none'}).catch(() => {});
 }
