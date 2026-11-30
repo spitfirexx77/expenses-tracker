@@ -80,12 +80,6 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--focus);outline-
 .last{margin:0;font-size:14px;color:var(--panel-muted);min-height:1.4em}
 
 .actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:26px}
-.sendbar{display:grid;grid-template-columns:1fr;gap:10px;margin-top:10px}
-.sendbar.two{grid-template-columns:1fr 2fr}
-.panel .btn.send{background:transparent;color:var(--panel-muted);box-shadow:inset 0 0 0 1.5px var(--panel-line);min-height:48px;font-size:16px}
-.panel .btn.send:disabled{opacity:1}
-.panel .btn.send.ready{background:var(--focus);color:#1F1A08;box-shadow:none;font-size:17px}
-.panel .btn.discard{background:transparent;color:var(--panel-ink);box-shadow:inset 0 0 0 1.5px var(--panel-line);min-height:48px;font-size:16px}
 .row.unsent .what,.row.unsent .amt{opacity:.8}
 .row.unsent .meta{color:#9A7414}
 .row.undoing .what,.row.undoing .amt{text-decoration:line-through;opacity:.55}
@@ -214,10 +208,6 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--focus);outline-
       <button type="button" class="btn out" id="btnOut"><span class="sign" aria-hidden="true">−</span>Togli</button>
       <button type="button" class="btn in" id="btnIn"><span class="sign" aria-hidden="true">+</span>Aggiungi</button>
     </div>
-    <div class="sendbar" id="sendbar">
-      <button type="button" class="btn discard" id="btnDiscard" hidden>Scarta</button>
-      <button type="button" class="btn send" id="btnSend" disabled>Tutto salvato</button>
-    </div>
   </header>
   <main class="history">
     <h2>Movimenti</h2>
@@ -252,7 +242,8 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--focus);outline-
 
 <!-- =====================================================================
      LOGICA DELL’APP
-     Le modifiche restano su questo telefono finché non tocchi "Salva".
+     Ogni modifica viene salvata subito. Se il telefono è offline, resta in attesa
+     su questo telefono e viene salvata appena torna la connessione.
      Dati nel Realtime Database di Firebase:
        /balance            il saldo attuale, in centesimi (12450 = 124,50)
        /history/<id>       un elemento per ogni movimento:
@@ -423,7 +414,10 @@ onAuthStateChanged(auth, user => {
 
 /* ---------- 5. Sincronizzazione in arrivo ---------- */
 function startSync(){
-  unsubs.push(onValue(ref(db, '.info/connected'), s => { connected = s.val() === true; render(); }));
+  unsubs.push(onValue(ref(db, '.info/connected'), s => {
+    connected = s.val() === true; render();
+    if (connected && unsent.length) scheduleSave(300);   // tornati online: salva quello che era in attesa
+  }));
 
   unsubs.push(onValue(ref(db, 'balance'), s => {
     const v = s.val();
@@ -442,9 +436,10 @@ function startSync(){
 
 function readError(e){ denied = true; render(); }
 
-/* ---------- 6. Modifiche su questo telefono (non ancora inviate) ---------- */
-// Aggiungi, Togli, Imposta, Storna e le modifiche alle note cambiano solo questo telefono.
-// Niente arriva a Firebase finché non tocchi "Salva".
+/* ---------- 6. Modifiche in attesa di salvataggio ---------- */
+// Ogni modifica (Aggiungi, Togli, Imposta, Storna, note) entra prima in una coda su questo
+// telefono e viene salvata subito in Firebase. Se manca la connessione resta in coda
+// (anche chiudendo l’app) e viene salvata appena il telefono torna online.
 // Tipi: "in", "out", "set", "undo" (storno di un movimento), "note" (nuova nota di un movimento già inviato).
 
 function saveUnsent(){ try { localStorage.setItem(pendingKey, JSON.stringify(unsent)); } catch(e){} }
@@ -455,6 +450,8 @@ function queue(change){
   change.made = Date.now();
   unsent.push(change); saveUnsent(); render();
   if (navigator.vibrate) navigator.vibrate(8);
+  if (!connected) toast('Sei offline: la modifica verrà salvata appena torna la connessione.');
+  scheduleSave(0);
 }
 function addChange(kind, cents, note){ queue({ kind, delta: kind === 'in' ? cents : -cents, note }); }
 function setTo(target, note){ queue({ kind:'set', value: target, note }); }
@@ -476,7 +473,7 @@ function editSentNote(e, note){
   else queue({ kind:'note', targetId: e.id, delta: 0, note });
 }
 // Nota di un movimento non ancora inviato: si cambia direttamente.
-function editUnsentNote(u, note){ u.note = note; saveUnsent(); render(); }
+function editUnsentNote(u, note){ u.note = note; saveUnsent(); render(); scheduleSave(0); }
 
 function pendingNote(id){
   const n = unsent.find(u => u.kind === 'note' && u.targetId === id);
@@ -494,11 +491,15 @@ function project(){
   return b;
 }
 
-/* ---------- 7. Invio a Firebase ---------- */
+/* ---------- 7. Salvataggio automatico in Firebase ---------- */
+let saveTimer = null, errorShown = false;
+function scheduleSave(delay){ clearTimeout(saveTimer); saveTimer = setTimeout(sendUnsent, delay); }
+
 async function sendUnsent(){
   if (sending || !unsent.length) return;
-  if (!connected){ toast('Sei offline. Tocca Salva quando torni online: le modifiche restano su questo telefono.'); return; }
+  if (!connected) return;                 // riparte da solo quando torna la connessione
   sending = true; render();
+  let ok = false;
   try {
     while (unsent.length){
       const first = unsent[0];
@@ -537,29 +538,19 @@ async function sendUnsent(){
       const sentIds = new Set(group.map(g => g.id));
       unsent = unsent.filter(u => !sentIds.has(u.id)); saveUnsent();
     }
-    toast('Salvato.');
-    if (navigator.vibrate) navigator.vibrate([10, 40, 10]);
+    ok = true; errorShown = false;
   } catch(e){
-    const code = String(e && (e.code || e.message) || '');
-    if (/permission/i.test(code)) toast('Questo account non può modificare il saldo. Controlla le regole del database (README, passo 4).');
-    else toast('Salvataggio non riuscito. Le modifiche sono ancora su questo telefono. Riprova.');
+    // Le modifiche restano in coda e si riprova tra 15 secondi (il messaggio compare una volta sola).
+    if (!errorShown){
+      const code = String(e && (e.code || e.message) || '');
+      if (/permission/i.test(code)) toast('Questo account non può modificare il saldo. Controlla le regole del database (README, passo 4).');
+      else toast('Salvataggio non riuscito. Le modifiche restano su questo telefono e riprovo tra poco.');
+      errorShown = true;
+    }
   } finally {
     sending = false; render();
+    if (unsent.length) scheduleSave(ok ? 0 : 15000);   // modifiche arrivate nel frattempo, o nuovo tentativo
   }
-}
-
-let discardArmed = false, discardTimer = null;
-function discardUnsent(){
-  const b = $('#btnDiscard');
-  if (!discardArmed){
-    discardArmed = true; b.textContent = 'Tocca di nuovo';
-    clearTimeout(discardTimer);
-    discardTimer = setTimeout(() => { discardArmed = false; b.textContent = 'Scarta'; }, 3000);
-    return;
-  }
-  discardArmed = false; clearTimeout(discardTimer); b.textContent = 'Scarta';
-  unsent = []; saveUnsent(); render();
-  toast('Modifiche non salvate scartate.');
 }
 
 /* ---------- 8. Disegno dello schermo ---------- */
@@ -569,7 +560,7 @@ function setStatus(){
   else if (serverBalance === null && !connected){ k = 'wait'; t = 'Connessione…'; }
   else if (!connected){ k = 'off'; t = 'Offline'; }
   else if (sending){ k = 'busy'; t = 'Salvataggio…'; }
-  else if (unsent.length){ k = 'busy'; t = 'Non salvato'; }
+  else if (unsent.length){ k = 'busy'; t = 'In attesa'; }
   else { k = 'ok'; t = 'Sincronizzato'; }
   el.dataset.k = k; el.querySelector('span').textContent = t;
 }
@@ -591,9 +582,9 @@ function historyRow(e, isUnsent, undoing){
   amt.className = 'amt ' + (e.kind === 'set' ? 'set' : ((e.delta || 0) >= 0 ? 'pos' : 'neg'));
   amt.textContent = e.kind === 'set' ? '= ' + money(e.value || 0) : signed(e.delta || 0);
   const meta = document.createElement('span'); meta.className = 'meta';
-  meta.textContent = isUnsent ? 'Non salvato, tocca per modificare'
+  meta.textContent = isUnsent ? 'In attesa di salvataggio, tocca per modificare'
                    : (e.by || 'Qualcuno') + ', ' + ago(e.at)
-                     + (undoing ? ', storno non salvato' : noteWaiting ? ', nota non salvata' : '');
+                     + (undoing ? ', storno in attesa' : noteWaiting ? ', nota in attesa' : '');
   b.append(what, amt, meta);
   b.addEventListener('click', () => isUnsent ? openUnsent(e) : openEntry(e));
   li.append(b);
@@ -610,17 +601,10 @@ function render(){
 
   const last = $('#last');
   const n = unsent.length;
-  if (n) last.textContent = n === 1 ? '1 modifica non salvata' : n + ' modifiche non salvate';
+  if (n && !connected) last.textContent = (n === 1 ? '1 modifica' : n + ' modifiche') + ' in attesa di connessione';
+  else if (n) last.textContent = 'Salvataggio…';
   else if (entries[0]) last.textContent = 'Ultima modifica: ' + (entries[0].by || 'qualcuno') + ', ' + ago(entries[0].at);
   else last.textContent = balance === null ? '' : 'Tocca l’importo per impostare il saldo iniziale';
-
-  // Invia / Scarta
-  const send = $('#btnSend'), discard = $('#btnDiscard');
-  send.disabled = !n || sending;
-  send.classList.toggle('ready', !!n);
-  send.textContent = sending ? 'Salvataggio…' : n ? 'Salva' : 'Tutto salvato';
-  discard.hidden = !n || sending;
-  $('#sendbar').classList.toggle('two', !discard.hidden);
 
   // Movimenti: prima quelli non inviati (dal più recente), poi quelli di Firebase.
   // Le modifiche alle note non hanno una riga propria: si vedono sul movimento stesso.
@@ -635,7 +619,7 @@ function render(){
     empty.textContent = 'Questo account non può leggere il saldo. Controlla che la sua email sia nelle regole del database (README, passo 4).';
   } else if (balance !== null && !entries.length && !n){
     empty.hidden = false;
-    empty.textContent = 'Nessun movimento. Fai una modifica, poi tocca Salva per condividerla con l’altro telefono.';
+    empty.textContent = 'Nessun movimento. Aggiungi o togli un importo: viene salvato subito e compare anche sull’altro telefono.';
   } else empty.hidden = true;
   setStatus();
 }
@@ -763,7 +747,7 @@ function openEntry(e){
 
   if (undoing){
     const p = document.createElement('p'); p.className = 'hint';
-    p.textContent = 'Lo storno di questo movimento non è ancora stato salvato. Per annullarlo, tocca la riga “Storno” in cima ai movimenti.';
+    p.textContent = 'Lo storno di questo movimento è in attesa di salvataggio. Per annullarlo, tocca la riga “Storno” in cima ai movimenti.';
     body.append(p);
     onOk = closeSheet;
     showSheet(label(e), 'Fatto', {single:true});
@@ -789,7 +773,7 @@ function openEntry(e){
   onOk = () => {
     const v = note.value.trim().slice(0, 80);
     closeSheet();
-    if (v !== current){ editSentNote(e, v); toast('Nota modificata. Tocca Salva per condividerla.'); }
+    if (v !== current) editSentNote(e, v);
   };
   showSheet(label(e), 'Salva nota', {disabled:true, cancelLabel:'Chiudi'});
 }
@@ -801,7 +785,7 @@ function openUnsent(u){
   big.className = 'detail-amt ' + (u.kind === 'set' ? '' : ((u.delta || 0) >= 0 ? 'pos' : 'neg'));
   big.textContent = u.kind === 'set' ? money(u.value || 0) : signed(u.delta || 0);
   const meta = document.createElement('p'); meta.className = 'detail-meta';
-  meta.textContent = 'Fatta su questo telefono, non ancora salvata.';
+  meta.textContent = 'Fatta su questo telefono, in attesa di essere salvata (serve la connessione).';
   body.append(big, meta);
 
   const rm = document.createElement('button'); rm.type = 'button'; rm.className = 'btn danger';
@@ -850,7 +834,7 @@ function openSettings(){
 function openReset(){
   const body = $('#sheetBody'); body.textContent = '';
   const p = document.createElement('p'); p.className = 'hint';
-  p.textContent = 'Cancella da Firebase il saldo e tutti i movimenti, per entrambi i telefoni, e scarta le modifiche non salvate su questo telefono. Il saldo riparte da 0. Non si può annullare.';
+  p.textContent = 'Cancella da Firebase il saldo e tutti i movimenti, per entrambi i telefoni, e le modifiche in attesa su questo telefono. Il saldo riparte da 0. Non si può annullare.';
   body.append(p);
   onOk = async () => {
     if (!connected){ closeSheet(); toast('Sei offline. Per azzerare serve la connessione.'); return; }
@@ -876,8 +860,6 @@ $('#btnIn').addEventListener('click', () => openAmount('in'));
 $('#btnOut').addEventListener('click', () => openAmount('out'));
 $('#total').addEventListener('click', () => openAmount('set'));
 $('#title').addEventListener('click', openSettings);
-$('#btnSend').addEventListener('click', sendUnsent);
-$('#btnDiscard').addEventListener('click', discardUnsent);
 
 /* ---------- 10. Installazione come app (service worker) ---------- */
 if ('serviceWorker' in navigator){
