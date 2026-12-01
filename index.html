@@ -79,7 +79,9 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--focus);outline-
 .total.neg{color:#FFC2B4}
 .last{margin:0;font-size:14px;color:var(--panel-muted);min-height:1.4em}
 
-.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:26px}
+.actions{display:grid;grid-template-columns:1fr 1fr 54px;gap:10px;margin-top:26px}
+.panel .btn.tool{padding:0;display:grid;place-items:center;background:transparent;color:var(--panel-ink);box-shadow:inset 0 0 0 1.5px var(--panel-line)}
+.btn.tool svg{width:24px;height:24px}
 .row.unsent .what,.row.unsent .amt{opacity:.8}
 .row.unsent .meta{color:#9A7414}
 .row.undoing .what,.row.undoing .amt{text-decoration:line-through;opacity:.55}
@@ -207,6 +209,13 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--focus);outline-
     <div class="actions">
       <button type="button" class="btn out" id="btnOut"><span class="sign" aria-hidden="true">−</span>Togli</button>
       <button type="button" class="btn in" id="btnIn"><span class="sign" aria-hidden="true">+</span>Aggiungi</button>
+      <button type="button" class="btn tool" id="btnZero" aria-label="Azzera il saldo">
+        <!-- icona: freccia circolare attorno allo zero -->
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4 3.5v4h4"/>
+          <ellipse cx="12" cy="12" rx="2.3" ry="3.2"/>
+        </svg>
+      </button>
     </div>
   </header>
   <main class="history">
@@ -608,6 +617,7 @@ function render(){
   tEl.textContent = txt;
   tEl.style.setProperty('--len', Math.max(txt.length, 1));
   tEl.classList.toggle('neg', balance !== null && balance < 0);
+  $('#btnZero').disabled = balance === null || balance === 0;   // già a zero: niente da azzerare
 
   const last = $('#last');
   const n = unsent.length;
@@ -824,6 +834,23 @@ function openUnsent(u){
   showSheet(label(u), 'Salva nota', {disabled:true, cancelLabel:'Chiudi'});
 }
 
+/* Azzera il saldo: lo imposta a 0 (i movimenti restano, l’azzeramento viene registrato) */
+function openZero(){
+  if (balance === null) return;
+  const body = $('#sheetBody'); body.textContent = '';
+  const p = document.createElement('p'); p.className = 'hint';
+  p.textContent = 'Il saldo passa da ' + money(balance) + ' a 0,00 €. I movimenti restano nella lista e l’azzeramento viene registrato, quindi puoi stornarlo se serve.';
+  const note = noteInput('', 'Per esempio: rimborsati');
+  body.append(p, field('Nota (facoltativa)', note));
+  note.addEventListener('keydown', ev => { if (ev.key === 'Enter'){ ev.preventDefault(); onOk(); } });
+  onOk = () => {
+    const n = note.value.trim().slice(0, 80) || 'Saldo azzerato';
+    closeSheet();
+    setTo(0, n);
+  };
+  showSheet('Azzerare il saldo?', 'Azzera', {disabled: balance === 0});
+}
+
 /* Impostazioni: nome del telefono, esci */
 function openSettings(){
   const body = $('#sheetBody'); body.textContent = '';
@@ -875,6 +902,7 @@ function openReset(){
 $('#btnIn').addEventListener('click', () => openAmount('in'));
 $('#btnOut').addEventListener('click', () => openAmount('out'));
 $('#total').addEventListener('click', () => openAmount('set'));
+$('#btnZero').addEventListener('click', openZero);
 $('#title').addEventListener('click', openSettings);
 
 /* ---------- 10. Installazione come app (service worker) ---------- */
