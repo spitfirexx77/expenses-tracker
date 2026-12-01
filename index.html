@@ -455,10 +455,17 @@ function queue(change){
 }
 function addChange(kind, cents, note){ queue({ kind, delta: kind === 'in' ? cents : -cents, note }); }
 function setTo(target, note){ queue({ kind:'set', value: target, note }); }
+// Vero se dopo questo movimento il saldo è stato impostato a un importo esatto (es. "rimborsati = 0").
+// In quel caso il movimento è già stato "assorbito": stornarlo deve solo toglierlo dalla lista,
+// senza cambiare il saldo di oggi. (Gli id di Firebase sono in ordine di tempo, quindi basta confrontarli.)
+function supersededBySet(id){
+  return unsent.some(u => u.kind === 'set') || entries.some(x => x.kind === 'set' && x.id > id);
+}
 function undoChange(e){
   if (unsent.some(u => u.kind === 'undo' && u.targetId === e.id)) return;
   unsent = unsent.filter(u => !(u.kind === 'note' && u.targetId === e.id)); // la nota non serve più
-  queue({ kind:'undo', targetId: e.id, delta: -(Number(e.delta) || 0), note: 'Storno: ' + label(e) });
+  const delta = supersededBySet(e.id) ? 0 : -(Number(e.delta) || 0);
+  queue({ kind:'undo', targetId: e.id, delta, note: 'Storno: ' + label(e) });
 }
 function removeUnsent(id){ unsent = unsent.filter(u => u.id !== id); saveUnsent(); render(); }
 
@@ -525,7 +532,10 @@ async function sendUnsent(){
           if (u.kind === 'note' && undone.has(u.targetId)) continue;
           const still = await get(ref(db, 'history/' + u.targetId));   // salta se eliminato dall’altro telefono
           if (!still.exists()) continue;
-          if (u.kind === 'undo'){ updates['history/' + u.targetId] = null; sum += Number(u.delta) || 0; }
+          if (u.kind === 'undo'){
+            updates['history/' + u.targetId] = null;
+            if (!supersededBySet(u.targetId)) sum += Number(u.delta) || 0;   // ricontrollato al momento del salvataggio
+          }
           else updates['history/' + u.targetId + '/note'] = u.note || '';
         } else {
           updates['history/' + u.id] = { kind: u.kind, delta: u.delta, note: u.note || '', by: u.by, at: serverTimestamp() };
@@ -758,11 +768,17 @@ function openEntry(e){
   const note = noteInput(current, 'Aggiungi una nota');
   body.append(field('Nota', note));
 
+  const old = supersededBySet(e.id);
+  if (old){
+    const h = document.createElement('p'); h.className = 'hint';
+    h.textContent = 'Dopo questo movimento il saldo è stato impostato a un importo esatto, quindi non conta più nel saldo attuale. Puoi toglierlo dalla lista: il saldo non cambia.';
+    body.append(h);
+  }
   const undo = document.createElement('button'); undo.type = 'button'; undo.className = 'btn danger';
-  undo.textContent = 'Storna questo movimento';
+  undo.textContent = old ? 'Togli dalla lista' : 'Storna questo movimento';
   let armed = false;
   undo.addEventListener('click', () => {
-    if (!armed){ armed = true; undo.textContent = 'Tocca di nuovo per stornare ' + signed(-(e.delta || 0)); return; }
+    if (!armed){ armed = true; undo.textContent = old ? 'Tocca di nuovo per togliere' : 'Tocca di nuovo per stornare ' + signed(-(e.delta || 0)); return; }
     closeSheet(); undoChange(e);
   });
   body.append(undo);
